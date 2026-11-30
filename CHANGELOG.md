@@ -11,6 +11,7 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 #### Bug fixes
 
 #### Other notable changes
+* Upgrade pgrx to 19.5
 
 #### Shout-outs
 

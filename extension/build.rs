@@ -14,7 +14,7 @@ fn main() {
     if let Some(dir) = git(&["rev-parse", "--absolute-git-dir"]) {
         println!("cargo:rerun-if-changed={dir}/logs/HEAD");
     }
-    if let Some(tag) = git(&["describe", "--dirty", "--always", "--tags"]) {
+    if let Some(tag) = git(&["describe", "--always", "--tags"]) {
         println!("cargo:rustc-env=TOOLKIT_GIT_COMMIT_TAG={tag}");
     }
     if let Some(hash) = git(&["rev-parse", "HEAD"]) {

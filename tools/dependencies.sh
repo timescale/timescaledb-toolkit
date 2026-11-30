@@ -14,7 +14,7 @@ TSDB_PG_VERSIONS='16 17 18' # tsdb doesn't have pg19 yet
 CARGO_EDIT=0.11.2
 
 # Keep synchronized with extension/Cargo.toml and `cargo install --version N.N.N cargo-pgrx` in README.md .
-PGRX_VERSION=0.19.1
+PGRX_VERSION=0.19.5
 
 RUST_TOOLCHAIN=1.96.0
 RUST_PROFILE=minimal

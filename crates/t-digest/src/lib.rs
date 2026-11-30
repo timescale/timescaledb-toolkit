@@ -726,12 +726,12 @@ impl Builder {
 
     pub fn merge(&mut self, other: Self) {
         assert_eq!(self.digested.max_size(), other.digested.max_size());
-        let digvec = vec![std::mem::take(&mut self.digested), other.digested];
+        let mut digvec = vec![std::mem::take(&mut self.digested), other.digested];
         if !self.buffer.is_empty() {
-            digvec[0].merge_unsorted(std::mem::take(&mut self.buffer));
+            digvec[0] = digvec[0].merge_unsorted(std::mem::take(&mut self.buffer));
         }
         if !other.buffer.is_empty() {
-            digvec[1].merge_unsorted(other.buffer);
+            digvec[1] = digvec[1].merge_unsorted(other.buffer);
         }
         self.digested = TDigest::merge_digests(digvec);
     }
@@ -933,6 +933,47 @@ mod tests {
 
         let percentage: f64 = (expected - ans).abs() / expected;
         assert!(percentage < 0.01);
+    }
+
+    #[test]
+    fn test_builder_merge_keeps_buffered_values() {
+        // https://github.com/timescale/timescaledb-toolkit/issues/1037
+        let mut a = Builder::with_size(100);
+        for v in [1.0, 2.0, 3.0] {
+            a.push(v);
+        }
+        let mut b = Builder::with_size(100);
+        for v in [4.0, 5.0] {
+            b.push(v);
+        }
+        a.merge(b);
+
+        let digest = a.build();
+        assert_eq!(digest.count(), 5);
+        assert_eq!(digest.estimate_quantile(0.0), 1.0);
+        assert_eq!(digest.estimate_quantile(1.0), 5.0);
+    }
+
+    #[test]
+    fn test_builder_merge_keeps_buffered_values_with_partial_digests() {
+        // https://github.com/timescale/timescaledb-toolkit/issues/1037
+        // size-10 builder with 25 values: 20 digested, 5 still buffered;
+        // merged with a size-10 builder holding 7 buffered values.
+        let mut a = Builder::with_size(10);
+        for i in 1..=25 {
+            a.push(i as f64);
+        }
+        let mut b = Builder::with_size(10);
+        for i in 26..=32 {
+            b.push(i as f64);
+        }
+        a.merge(b);
+
+        let digest = a.build();
+        assert_eq!(digest.max_size(), 10);
+        assert_eq!(digest.count(), 32);
+        assert_eq!(digest.estimate_quantile(0.0), 1.0);
+        assert_eq!(digest.estimate_quantile(1.0), 32.0);
     }
 
     #[test]

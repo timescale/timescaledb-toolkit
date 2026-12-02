@@ -8,16 +8,17 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### New experimental features
 
-* Add `toolkit_experimental.get_toolkit_git_commit()` returning the Git tag and commit hash the extension was built from
+* Add `toolkit_experimental.get_toolkit_git_commit()` returning the Git tag and commit hash the extension was built from #1031
 
 #### Bug fixes
 
 #### Other notable changes
-* Upgrade pgrx to 0.19.5
+
+* Upgrade pgrx to 0.19.5 #1039
 
 #### Shout-outs
 
-**Full Changelog**: [TODO]
+**Full Changelog**: https://github.com/timescale/timescaledb-toolkit/compare/1.29.0...1.30.0
 
 ## [1.29.0](https://github.com/timescale/timescaledb-toolkit/releases/tag/1.29.0) (2026-11-26)
 

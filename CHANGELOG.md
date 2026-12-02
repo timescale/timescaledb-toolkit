@@ -12,6 +12,8 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### Bug fixes
 
+* Fix `tdigest::Builder::merge` dropping buffered values, which lost data in the client library's `timescaledb_toolkit_tdigest_merge`, by @aikhanjum in #1040
+
 #### Other notable changes
 * Upgrade pgrx to 0.19.5
 

@@ -8,6 +8,18 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### New experimental features
 
+#### Bug fixes
+
+#### Other notable changes
+
+#### Shout-outs
+
+**Full Changelog**: [TODO]
+
+## [1.30.0](https://github.com/timescale/timescaledb-toolkit/releases/tag/1.30.0) (2026-12-02)
+
+#### New experimental features
+
 * Add `toolkit_experimental.get_toolkit_git_commit()` returning the Git tag and commit hash the extension was built from #1031
 
 #### Bug fixes

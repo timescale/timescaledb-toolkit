@@ -99,7 +99,7 @@ You need:
 - Rust 1.96.0 with `rustfmt` and `clippy` components. The repository includes a
   `rust-toolchain.toml` file for rustup.
 - `clang`, `make`, `gcc`, `pkg-config`, and OpenSSL development libraries.
-- `cargo-pgrx` 0.19.1.
+- `cargo-pgrx` 0.19.5.
 
 On Ubuntu, after configuring the PostgreSQL apt repository, install the common
 build dependencies with:
@@ -111,7 +111,7 @@ sudo apt-get install make gcc pkg-config clang postgresql-server-dev-19 libssl-d
 Install the matching pgrx CLI:
 
 ```bash
-cargo install cargo-pgrx --version 0.19.1 --locked --force
+cargo install cargo-pgrx --version 0.19.5 --locked --force
 ```
 
 Initialize pgrx for the PostgreSQL version you want to target:

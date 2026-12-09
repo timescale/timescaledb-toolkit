@@ -726,12 +726,12 @@ impl Builder {
 
     pub fn merge(&mut self, other: Self) {
         assert_eq!(self.digested.max_size(), other.digested.max_size());
-        let digvec = vec![std::mem::take(&mut self.digested), other.digested];
+        let mut digvec = vec![std::mem::take(&mut self.digested), other.digested];
         if !self.buffer.is_empty() {
-            digvec[0].merge_unsorted(std::mem::take(&mut self.buffer));
+            digvec[0] = digvec[0].merge_unsorted(std::mem::take(&mut self.buffer));
         }
         if !other.buffer.is_empty() {
-            digvec[1].merge_unsorted(other.buffer);
+            digvec[1] = digvec[1].merge_unsorted(other.buffer);
         }
         self.digested = TDigest::merge_digests(digvec);
     }
@@ -990,6 +990,24 @@ mod tests {
         }
         let estimate = digested.estimate_quantile(0.99);
         assert_eq!(estimate, 99.5);
+    }
+
+    #[test]
+    fn test_builder_merge_keeps_buffered_values() {
+        let mut a = Builder::with_size(100);
+        for v in [1.0, 2.0, 3.0] {
+            a.push(v);
+        }
+        let mut b = Builder::with_size(100);
+        for v in [4.0, 5.0] {
+            b.push(v);
+        }
+        a.merge(b);
+        let digest = a.build();
+        assert_eq!(digest.count(), 5);
+        assert_eq!(digest.sum(), 15.0);
+        assert_eq!(digest.min(), 1.0);
+        assert_eq!(digest.max(), 5.0);
     }
 
     use quickcheck::*;

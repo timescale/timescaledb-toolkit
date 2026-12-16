@@ -10,6 +10,8 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### Bug fixes
 
+* Fix `state_agg` returning empty aggregates when its final function runs more than once on the same state, e.g. in a rescanned HashAggregate #1047
+
 #### Other notable changes
 
 #### Shout-outs

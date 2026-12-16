@@ -611,11 +611,11 @@ impl state_agg {
             }
 
             let mut merged_durations: Vec<TimeInState> = Vec::new();
-            let mut last_record_state = None;
-            for record in s.records.drain(..) {
+            // Don't consume the records: Postgres may read the same state more than once.
+            let mut last_record_state: Option<&MaterializedState> = None;
+            for record in &s.records {
                 if last_record_state
-                    .clone()
-                    .map(|last| last != record.state)
+                    .map(|last| *last != record.state)
                     .unwrap_or(true)
                 {
                     if let Some(prev) = merged_durations.last_mut() {
@@ -626,7 +626,7 @@ impl state_agg {
                         end_time: 0,
                         state: record.state.entry(&mut states),
                     });
-                    last_record_state = Some(record.state);
+                    last_record_state = Some(&record.state);
                 }
             }
             if let Some(last_time_in_state) = merged_durations.last_mut() {
@@ -1915,6 +1915,57 @@ mod tests {
                     client,
                     "SELECT duration_in(state_agg(ts, state), 'one')::TEXT FROM test",
                     &str
+                )
+            );
+        });
+    }
+
+    // #1047: state_agg must return the same result when Postgres reads a group twice.
+    #[pg_test]
+    fn state_agg_final_is_repeatable() {
+        Spi::connect_mut(|client| {
+            client
+                .update(
+                    "CREATE TABLE d AS
+                     SELECT b AS bucket,
+                            timestamptz '2026-12-15 22:30+00' + make_interval(mins => 2 * b, secs => i) AS ts,
+                            CASE WHEN i % 3 = 0 THEN 'low' ELSE 'in_band' END AS v
+                     FROM generate_series(0, 2) b, generate_series(0, 59) i;
+                     ANALYZE d;
+                     SET LOCAL enable_hashjoin = off;
+                     SET LOCAL enable_mergejoin = off;
+                     SET LOCAL enable_material = off;
+                     SET LOCAL enable_sort = off;",
+                    None,
+                    &[],
+                )
+                .unwrap();
+
+            // Both outer rows read bucket 1.
+            let join = "FROM (VALUES (1, 0, 2), (2, 1, 3)) s(n, b0, b1)
+                        LEFT JOIN (SELECT bucket, state_agg(ts, v) AS agg FROM d GROUP BY bucket) x
+                               ON x.bucket >= s.b0 AND x.bucket < s.b1";
+
+            let plan = client
+                .update(&format!("EXPLAIN (COSTS OFF) SELECT * {join}"), None, &[])
+                .unwrap()
+                .map(|row| row[1].value::<String>().unwrap().unwrap())
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(
+                plan.contains("Nested Loop") && plan.contains("HashAggregate"),
+                "{plan}"
+            );
+
+            // Every group should have two states.
+            assert_eq!(
+                "{2,2,2,2}",
+                select_one!(
+                    client,
+                    &format!(
+                        "SELECT array_agg((SELECT count(*) FROM into_values(x.agg)) ORDER BY s.n, x.bucket)::TEXT {join}"
+                    ),
+                    String
                 )
             );
         });

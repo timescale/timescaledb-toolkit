@@ -65,6 +65,7 @@ pub fn fillto_pipeline_element(
         let interval =
             ((*interval).month as i64 * 30 + (*interval).day as i64) * 24 * 60 * 60 * 1000000
                 + (*interval).time;
+        validate_interval(interval);
 
         let fill_method = match fill_method.to_lowercase().as_str() {
             "locf" => FillToMethod::Locf,
@@ -82,6 +83,18 @@ pub fn fillto_pipeline_element(
     }
 }
 
+// With a zero or negative interval, fill_to never reaches the next point and
+// fills until the backend runs out of memory.
+fn validate_interval(interval: i64) {
+    if interval <= 0 {
+        pgrx::ereport!(
+            ERROR,
+            PgSqlErrorCode::ERRCODE_INVALID_PARAMETER_VALUE,
+            "fill_to requires an interval > 0"
+        );
+    }
+}
+
 pub fn fill_to<'s>(
     series: Timevector_TSTZ_F64<'s>,
     element: &toolkit_experimental::Element,
@@ -93,6 +106,8 @@ pub fn fill_to<'s>(
         } => (*interval, fill_method),
         _ => unreachable!(),
     };
+    // A pipeline read from text input never went through fillto_pipeline_element.
+    validate_interval(interval);
 
     if !series.is_sorted() {
         panic!("Timevector must be sorted prior to passing to fill_to")
@@ -287,5 +302,27 @@ mod tests {
             ],null_val:[0,0,0])"
             );
         });
+    }
+
+    // used to fill until the backend ran out of memory (#1004)
+    #[pg_test(error = "fill_to requires an interval > 0")]
+    fn test_fill_to_zero_interval() {
+        Spi::run("SELECT toolkit_experimental.fill_to('0 seconds', 'locf')").unwrap();
+    }
+
+    #[pg_test(error = "fill_to requires an interval > 0")]
+    fn test_fill_to_negative_interval() {
+        Spi::run("SELECT toolkit_experimental.fill_to('-1 hour', 'locf')").unwrap();
+    }
+
+    // text input builds the element without fillto_pipeline_element
+    #[pg_test(error = "fill_to requires an interval > 0")]
+    fn test_fill_to_zero_interval_from_text() {
+        Spi::run(
+            "SELECT timevector('2020-01-01 UTC'::TIMESTAMPTZ, 1.0) \
+            -> '(version:1,num_elements:1,elements:[FillTo(interval:0,fill_method:Locf)])'\
+            ::toolkit_experimental.UnstableTimevectorPipeline",
+        )
+        .unwrap();
     }
 }

@@ -10,6 +10,8 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### Bug fixes
 
+* Reject a zero or negative interval in `toolkit_experimental.fill_to` instead of filling until the backend runs out of memory #1004
+
 #### Other notable changes
 
 #### Shout-outs

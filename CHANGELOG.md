@@ -24,6 +24,8 @@ This changelog should be updated as part of a PR if the work is worth noting (mo
 
 #### Bug fixes
 
+* Fixed UDDSketch infinite compacting loop from #1003 by @darkgl06
+
 #### Other notable changes
 
 * Upgrade pgrx to 0.19.5 #1039

@@ -337,6 +337,14 @@ pub struct UDDSketch {
 }
 
 impl UDDSketch {
+    // Compaction converges to seven possible bucket keys:
+    // Negative(0), Negative(1), Zero, Positive(0), Positive(1),
+    // and both infinities. A smaller limit can cause an infinite loop.
+    const MIN_BUCKETS: u32 = 7;
+
+    /// Creates a new UDDSketch.
+    /// Bucket limits below seven are automatically raised to seven
+    /// to guarantee that compaction can terminate.
     pub fn new(max_buckets: u32, initial_error: f64) -> Self {
         assert!((1e-12..1.0).contains(&initial_error));
         UDDSketch {
@@ -344,8 +352,7 @@ impl UDDSketch {
             alpha: initial_error,
             gamma: (1.0 + initial_error) / (1.0 - initial_error),
             compactions: 0,
-            max_buckets: NonZeroU32::new(max_buckets)
-                .expect("max buckets should be greater than zero"),
+            max_buckets: Self::normalize_max_buckets(max_buckets),
             num_values: 0,
             values_sum: 0.0,
         }
@@ -363,8 +370,7 @@ impl UDDSketch {
             alpha: metadata.current_error,
             gamma: gamma(metadata.current_error),
             compactions: metadata.compactions,
-            max_buckets: NonZeroU32::new(metadata.max_buckets)
-                .expect("max buckets should be greater than zero"),
+            max_buckets: Self::normalize_max_buckets(metadata.max_buckets),
             num_values: metadata.values,
             values_sum: metadata.sum,
         };
@@ -385,6 +391,11 @@ impl UDDSketch {
         debug_assert_eq!(sketch.buckets.map.len(), capacity);
 
         sketch
+    }
+
+    fn normalize_max_buckets(max_buckets: u32) -> NonZeroU32 {
+        NonZeroU32::new(max_buckets.max(Self::MIN_BUCKETS))
+            .expect("MIN_BUCKETS guarantees a non-zero capacity")
     }
 }
 
@@ -691,6 +702,55 @@ mod tests {
 
         assert_eq!(sketch.count(), 30);
         assert_eq!(sketch.max_error(), a2);
+    }
+
+    #[test]
+    fn clamps_small_bucket_limits() {
+        for requested in [0, 3, 6, 7, 8, 100] {
+            let sketch = UDDSketch::new(requested, 0.003);
+            assert_eq!(sketch.max_buckets.get(), requested.max(7));
+        }
+    }
+
+    #[test]
+    fn issue_1003_three_bucket_request() {
+        let mut sketch = UDDSketch::new(3, 0.003);
+        assert_eq!(sketch.max_buckets.get(), 7);
+
+        for value in [-1.0, 0.0, 1.0, 2.0] {
+            sketch.add_value(value);
+        }
+
+        assert_eq!(sketch.count(), 4);
+        assert_eq!(sketch.bucket_iter().count(), 4);
+    }
+
+    #[test]
+    fn compacts_to_seven_buckets_without_losing_counts() {
+        let mut sketch = UDDSketch::new(7, 0.003);
+
+        let values = [
+            f64::NEG_INFINITY,
+            -100.0,
+            -2.0,
+            -0.5,
+            0.0,
+            0.5,
+            2.0,
+            100.0,
+            f64::INFINITY,
+        ];
+
+        for value in values {
+            sketch.add_value(value);
+        }
+
+        assert!(sketch.times_compacted() > 0);
+        assert_eq!(sketch.count(), 9);
+
+        let counts: Vec<_> = sketch.bucket_iter().map(|(_, n)| n).collect();
+
+        assert_eq!(counts, [1, 2, 1, 1, 1, 2, 1]);
     }
 
     /// We create this `merge_verifier` so that every test we run also tests
